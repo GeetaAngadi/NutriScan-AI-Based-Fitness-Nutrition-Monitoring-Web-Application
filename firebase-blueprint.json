@@ -1,0 +1,47 @@
+{
+  "entities": {
+    "UserHealthProfile": {
+      "title": "User Health Profile",
+      "description": "Stores user demographic data, BMI results, and detected deficiencies.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "name": { "type": "string" },
+        "age": { "type": "number" },
+        "gender": { "type": "string", "enum": ["male", "female", "other"] },
+        "height": { "type": "number", "description": "Height in cm" },
+        "weight": { "type": "number", "description": "Weight in kg" },
+        "goal": { "type": "string", "enum": ["loss", "gain", "maintain"] },
+        "symptoms": { "type": "array", "items": { "type": "string" } },
+        "currentReport": { "$ref": "HealthReport" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "age", "height", "weight", "goal"]
+    },
+    "HealthReport": {
+      "title": "Health Report",
+      "description": "A single health assessment report.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "bmi": { "type": "number" },
+        "bmiCategory": { "type": "string" },
+        "healthScore": { "type": "number" },
+        "deficiencies": { "type": "array", "items": { "type": "object" } },
+        "dietPlan": { "type": "object" },
+        "goal": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": {
+      "schema": "UserHealthProfile",
+      "description": "User specific health profiles"
+    },
+    "/profiles/{userId}/history/{reportId}": {
+      "schema": "HealthReport",
+      "description": "History of health reports"
+    }
+  }
+}

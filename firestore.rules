@@ -1,0 +1,114 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: profiles
+    // Document ID: {userId}
+    // Fields:
+    //   - userId: string (required) - Firebase Auth UID
+    //   - name: string (required, 1-100 chars)
+    //   - age: number (required, 1-150)
+    //   - gender: string (required, enum)
+    //   - height: number (required, 30-300 cm)
+    //   - weight: number (required, 2-500 kg)
+    //   - goal: string (required, enum)
+    //   - symptoms: list (strings)
+    //   - manualInputs: map (booleans)
+    //   - currentReport: map (HealthReport schema)
+    //   - history: list (HealthReport schema)
+    //
+    // Collection: profiles/{userId}/history
+    // Document ID: {reportId}
+    // Fields:
+    //   - id: string
+    //   - bmi: number
+    //   - bmiCategory: string
+    //   - healthScore: number
+    //   - deficiencies: list
+    //   - dietPlan: map
+    //   - goal: string
+    //   - timestamp: string (ISO 8601)
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "prasadmalegon524@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function uidNotModified() {
+      return !('userId' in request.resource.data) ||
+        request.resource.data.userId == resource.data.userId;
+    }
+
+    // Domain Validators
+    function isValidProfile(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.age is number && data.age > 0 && data.age < 150 &&
+             data.height is number && data.height > 30 && data.height < 300 &&
+             data.weight is number && data.weight > 2 && data.weight < 500 &&
+             data.gender in ['male', 'female', 'other'] &&
+             data.goal in ['loss', 'gain', 'maintain'] &&
+             data.userId == request.auth.uid;
+    }
+
+    function isValidReport(data) {
+      return data.id is string &&
+             data.bmi is number &&
+             data.bmiCategory is string &&
+             data.healthScore is number &&
+             data.healthScore >= 0 && data.healthScore <= 100 &&
+             data.deficiencies is list &&
+             data.dietPlan is map &&
+             data.goal in ['loss', 'gain', 'maintain'] &&
+             isValidDateString(data.timestamp);
+    }
+
+    match /profiles/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidProfile(request.resource.data);
+      allow update: if isOwner(userId) && isValidProfile(request.resource.data) && uidNotModified();
+      allow delete: if isAdmin();
+
+      match /history/{reportId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidReport(request.resource.data);
+        allow update: if isOwner(userId) && isValidReport(request.resource.data);
+        allow delete: if isAdmin();
+      }
+    }
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

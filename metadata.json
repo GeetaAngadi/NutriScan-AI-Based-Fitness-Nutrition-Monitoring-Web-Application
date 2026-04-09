@@ -1,0 +1,5 @@
+{
+  "name": "NutriScan – AI-Based Nutrition & Health Monitoring System",
+  "description": "A comprehensive health monitoring system that calculates BMI, analyzes symptoms, and provides personalized diet recommendations using AI and camera-based scanning.",
+  "requestFramePermissions": ["camera"]
+}
